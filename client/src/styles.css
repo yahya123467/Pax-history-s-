@@ -343,3 +343,34 @@ button.chip:hover:not(:disabled) { border-color: var(--accent); }
   .chip-text, .hud-tl .tag { display: none; }
   .nation-chip { padding: 0 10px; }
 }
+
+/* ---------- brainstorm ---------- */
+.focus-chips .chip { min-height: 34px; }
+.chip.selected { border-color: var(--accent); background: #2a2614; color: var(--accent); }
+.idea-card { background: var(--panel-2); border: 1px solid var(--line); border-left: 4px solid var(--muted); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+.idea-card.risk-low { border-left-color: var(--good); }
+.idea-card.risk-medium { border-left-color: var(--warn); }
+.idea-card.risk-high { border-left-color: var(--bad); }
+.idea-card header strong { font-size: 14px; }
+.idea-order { margin: 0; font-size: 13px; color: #d8e0ea; font-style: italic; }
+.idea-card p.small { margin: 0; }
+.risk-badge { font-size: 11px; font-weight: 700; border-radius: 999px; padding: 2px 8px; white-space: nowrap; border: 1px solid; }
+.risk-badge.low { color: var(--good); border-color: rgba(92,201,138,0.5); }
+.risk-badge.medium { color: var(--warn); border-color: rgba(224,168,78,0.5); }
+.risk-badge.high { color: var(--bad); border-color: rgba(224,108,108,0.5); }
+.idea-targets { display: flex; flex-wrap: wrap; gap: 8px; color: var(--muted); }
+.target { display: inline-flex; gap: 5px; align-items: center; }
+
+/* ---------- advisor briefing ---------- */
+.brief-scroll { flex: 1; display: flex; flex-direction: column; gap: 10px; padding-bottom: 80px; }
+.briefing { background: var(--panel-2); border: 1px solid var(--line); border-top: 3px solid var(--accent); border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+.briefing h3 { font-size: 17px; line-height: 1.25; }
+.briefing p { margin: 0; font-size: 13px; color: #d1dae4; }
+.brief-section { display: flex; flex-direction: column; gap: 6px; padding-top: 6px; border-top: 1px solid var(--line); }
+.brief-section.threats .eyebrow { color: var(--bad); }
+.brief-section.opps .eyebrow { color: var(--good); }
+.brief-item { font-size: 13px; display: flex; flex-direction: column; gap: 2px; }
+.brief-nation { align-self: flex-start; display: inline-flex; gap: 6px; align-items: center; background: none; border: 0; padding: 0; cursor: pointer; font-weight: 600; font-size: 12.5px; }
+.brief-nation:hover { color: var(--accent); }
+.dock-btn { min-width: 70px; }
+@media (max-width: 480px) { .dock-btn { min-width: 0; padding: 6px 7px; } .dock-label { font-size: 10.5px; } }

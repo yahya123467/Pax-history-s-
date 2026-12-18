@@ -62,13 +62,13 @@ The layout follows Pax Historia and Open Historia: the map fills the screen and 
 ```
  ⋮ [▭ Germany ⚖72 ⚙64 ▦2]                          [« | March 1936 | »]
 ┌──────────────┐                                ┌───────────────────────┐
-│ Event        │                                │ Orders / Diplomacy /  │
-│ history      │            world map           │ Advisor / Your nation │
-│ (« toggles)  │                                │ (dock toggles)        │
+│ Event        │                                │ Orders / Brainstorm / │
+│ history      │            world map           │ Diplomacy / Advisor / │
+│ (« toggles)  │                                │ Your nation (dock)    │
 │              │                    [🏳 Political]│                       │
 │              │                    [🤝 Relations]│                       │
 │              │                    [✦ Changes]  │                       │
-└──────────────┘   [⚡Orders 💬Diplomacy 🧭Advisor 📊Nation]  └───────────────────────┘
+└──────────────┘ [⚡Orders 💡Brainstorm 💬Diplomacy 🧭Advisor 📊Nation] └─────────────────┘
 ```
 
 1. **New game:** pick *Europe, 1936*, a start month, and any of 33 playable nations.
@@ -77,11 +77,14 @@ The layout follows Pax Historia and Open Historia: the map fills the screen and 
 4. **The World Gazette:** after every jump a newspaper shows the headlines, a dispatch addressed to your leader, foreign reactions, and *What changed*. Rejected changes appear struck through. **Show border changes on map** switches to the Changes map mode.
 5. **Undo turn:** in the » panel, this puts the world back to before your last jump (one level deep), so you can try a different approach.
 6. **Diplomacy (💬):** pick a nation (searchable, with relation badges), or click it on the map and choose *Open talks*. Leaders act in their own interest. **Conclude talks** records agreements in the log. Open talks are concluded automatically when you jump.
-7. **Advisor (🧭):** a private advisor who knows the world state. Tap a suggested question or ask your own. Suggested orders in a reply get a **+ Queue order** button.
-8. **Your nation (📊):** your stats, national goals, friends and rivals, and a world-powers ranking.
-9. **Event history (« in the date pill):** filter by World / Diplomacy / Yours, grouped by turn, with the "history so far" summary on top.
-10. **Map modes** (bottom right): *Political* shows owners, *Relations* colours every nation by its relation to you, and *Changes* highlights provinces that changed hands last turn.
-11. **Save game / Main menu:** in the ⋮ menu (top left). Every turn is also autosaved.
+7. **Brainstorm (💡):** pick a focus (Anything, Military, Diplomacy, Economy, Domestic, Covert or Wildcard) and optionally type a goal ("bring Austria into our sphere without war"). Your planning staff returns 5 distinct options. Each card shows the order text, why it helps, the nations involved and a low/medium/high risk rating. **+ Queue order** adds it to your orders, where you can still edit it. **Ask advisor** sends the plan to your advisor for a critique. Brainstorming never changes the world.
+8. **Advisor (🧭):** two sections.
+   - **Briefing:** one tap gives a confidential situation report: a headline, a summary, ranked threats and opportunities (tap a nation to open talks), and 3 recommended orders you can queue. It's kept for the current turn and marked *out of date* after you jump.
+   - **Ask:** free chat with suggested questions. Orders the advisor suggests get a **+ Queue** button.
+9. **Your nation (📊):** your stats, national goals, friends and rivals, and a world-powers ranking.
+10. **Event history (« in the date pill):** filter by World / Diplomacy / Yours, grouped by turn, with the "history so far" summary on top.
+11. **Map modes** (bottom right): *Political* shows owners, *Relations* colours every nation by its relation to you, and *Changes* highlights provinces that changed hands last turn.
+12. **Save game / Main menu:** in the ⋮ menu (top left). Every turn is also autosaved.
 
 **Tablets and phones:** below 1200 px wide only one drawer opens at a time, so the map stays visible. Below 760 px drawers go full screen, and the dock stays at the bottom. All controls are at least 44 px for touch.
 

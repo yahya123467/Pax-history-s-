@@ -136,7 +136,7 @@ export function DatePill({ game, busy, orderCount, logOpen, onToggleLog, onJump,
   );
 }
 
-export type DockTab = 'orders' | 'diplomacy' | 'advisor' | 'stats';
+export type DockTab = 'orders' | 'brainstorm' | 'diplomacy' | 'advisor' | 'stats';
 
 export function Dock({ active, orderCount, pendingTalks, onSelect }: {
   active: DockTab | null;
@@ -146,6 +146,7 @@ export function Dock({ active, orderCount, pendingTalks, onSelect }: {
 }) {
   const items: { id: DockTab; icon: string; label: string; badge?: number }[] = [
     { id: 'orders', icon: '⚡', label: 'Orders', badge: orderCount },
+    { id: 'brainstorm', icon: '💡', label: 'Brainstorm' },
     { id: 'diplomacy', icon: '💬', label: 'Diplomacy', badge: pendingTalks },
     { id: 'advisor', icon: '🧭', label: 'Advisor' },
     { id: 'stats', icon: '📊', label: 'Nation' },

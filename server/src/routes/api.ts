@@ -2,6 +2,7 @@
 import { Router, type NextFunction, type Request, type Response } from 'express';
 import { z } from 'zod';
 import { AIError } from '../ai/client';
+import { BRAINSTORM_FOCUSES } from '../../../shared/types';
 import { ADVISOR_SUGGESTIONS } from '../ai/prompts';
 import { config } from '../config';
 import * as db from '../db/database';
@@ -53,6 +54,23 @@ api.post(
 );
 
 api.post('/games/:id/undo', h((req) => game.undoTurn(req.params.id)));
+
+api.post(
+  '/games/:id/brainstorm',
+  h((req) => {
+    const b = body(
+      z.object({
+        focus: z.enum(BRAINSTORM_FOCUSES).default('any'),
+        goal: z.string().max(300).default(''),
+        queued: z.array(z.string().max(800)).max(20).default([]),
+      }),
+      req,
+    );
+    return game.brainstorm(req.params.id, b.focus, b.goal, b.queued);
+  }),
+);
+
+api.post('/games/:id/advisor/briefing', h((req) => game.requestBriefing(req.params.id)));
 
 api.post(
   '/games/:id/advisor',

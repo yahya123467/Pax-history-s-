@@ -146,3 +146,72 @@ export function mockHistory(previous: string, eventsText: string): string {
   const lines = eventsText.split('\n').map((l) => l.replace(/^- \[[^\]]+\] \([^)]+\) /, '')).filter(Boolean);
   return `${previous ? previous + ' ' : ''}${lines.join(' ')}`.slice(-1500);
 }
+
+// ---- planning (brainstorm + briefing) ----
+
+const IDEA_BANK: Record<string, { title: string; order: (t: Nation, me: Nation) => string; risk: 'low' | 'medium' | 'high'; why: string }[]> = {
+  military: [
+    { title: 'Mobilise along the border', order: (t) => `Mobilise reserves along the ${t.name} border as a show of strength.`, risk: 'high', why: 'Deters aggression and strengthens our hand, but may trigger an arms race.' },
+    { title: 'Modernise the army', order: () => 'Fund a crash programme to motorise the army and build modern tanks.', risk: 'low', why: 'Raises long-term strength at a cost to the budget.' },
+  ],
+  diplomacy: [
+    { title: 'Offer a non-aggression pact', order: (t) => `Propose a ten-year non-aggression pact to ${t.name}.`, risk: 'low', why: 'Secures a flank cheaply, though it limits our options later.' },
+    { title: 'Court a new ally', order: (t) => `Send our foreign minister to ${t.name} to negotiate a defensive alliance.`, risk: 'medium', why: 'An ally multiplies our weight, but entangles us in their quarrels.' },
+  ],
+  economy: [
+    { title: 'Launch a four-year plan', order: () => 'Launch a four-year plan for heavy industry and synthetic fuel.', risk: 'low', why: 'Builds industrial capacity, at the price of consumer goods.' },
+    { title: 'Secure raw materials', order: (t) => `Negotiate a long-term trade treaty with ${t.name} for raw materials.`, risk: 'low', why: 'Protects our economy from blockade and shortages.' },
+  ],
+  domestic: [
+    { title: 'Public works programme', order: () => 'Start a nationwide public-works programme to cut unemployment.', risk: 'low', why: 'Lifts stability and the economy, but strains the treasury.' },
+    { title: 'Crack down on dissent', order: () => 'Order the police to crack down on opposition newspapers and strikes.', risk: 'medium', why: 'Restores order quickly, but breeds resentment.' },
+  ],
+  covert: [
+    { title: 'Fund friendly factions', order: (t) => `Secretly fund sympathetic political factions inside ${t.name}.`, risk: 'medium', why: 'Builds influence cheaply; exposure would cause a scandal.' },
+    { title: 'Spy network', order: (t) => `Establish an intelligence network in ${t.name} to learn its war plans.`, risk: 'medium', why: 'Knowledge is leverage, if the network is not uncovered.' },
+  ],
+  wildcard: [
+    { title: 'Host an international games', order: () => 'Bid to host a grand international exhibition to showcase our nation.', risk: 'low', why: 'Soft power and prestige, with little downside.' },
+    { title: 'Surprise grand bargain', order: (t, me) => `Propose a sweeping secret settlement of all disputes between ${me.name} and ${t.name}.`, risk: 'high', why: 'Could redraw alliances overnight, or embarrass us if leaked.' },
+  ],
+};
+
+export function mockBrainstorm(state: WorldState, focus: string, goal: string) {
+  const me = state.nations[state.playerNation];
+  const r = rng(state.turn * 131 + focus.length + goal.length);
+  const others = majorNations(state).filter((n) => n.alive && n.id !== me.id);
+  const friends = others.filter((n) => getRelation(state, me.id, n.id) >= 10);
+  const rivals = others.filter((n) => getRelation(state, me.id, n.id) <= -20);
+  const keys = focus in IDEA_BANK ? [focus, focus, focus, 'wildcard', 'diplomacy'] : ['military', 'diplomacy', 'economy', 'covert', 'domestic'];
+  const used = new Set<string>();
+  const ideas = keys.map((k, i) => {
+    const bank = IDEA_BANK[k].filter((x) => !used.has(x.title));
+    const pickIdea = bank.length ? bank[i % bank.length] : IDEA_BANK.wildcard[0];
+    used.add(pickIdea.title);
+    const pool = k === 'military' || k === 'covert' ? rivals : friends;
+    const t = pick(r, pool.length ? pool : others);
+    return { title: pickIdea.title, order: pickIdea.order(t, me), rationale: pickIdea.why, risk: pickIdea.risk, targets: [t.id] };
+  });
+  return { ideas };
+}
+
+export function mockBriefing(state: WorldState) {
+  const me = state.nations[state.playerNation];
+  const rels = majorNations(state)
+    .filter((n) => n.alive && n.id !== me.id)
+    .map((n) => ({ n, v: getRelation(state, me.id, n.id) }))
+    .sort((a, b) => a.v - b.v);
+  const threats = rels.slice(0, 2).map(({ n }) => ({ nation: n.id, text: `${n.name} under ${n.leader} is hostile and watching our every move.` }));
+  const opps = rels.slice(-2).reverse().map(({ n }) => ({ nation: n.id, text: `${n.name} is well disposed toward us and open to closer ties.` }));
+  return {
+    headline: me.stability < 50 ? 'Unrest at home demands attention' : `${me.name} holds a steady course`,
+    summary: `Stability stands at ${me.stability} and the economy at ${me.economy}. Our position is ${me.stability >= 60 ? 'secure for now' : 'fragile'}. (Offline advisor — set OPENROUTER_API_KEY for a real briefing.)`,
+    threats,
+    opportunities: opps,
+    recommended_orders: [
+      `Open talks with ${opps[0]?.nation ? state.nations[opps[0].nation].name : 'a neighbour'} on a friendship treaty.`,
+      'Invest in industry and infrastructure.',
+      `Strengthen border defences facing ${threats[0]?.nation ? state.nations[threats[0].nation].name : 'our rivals'}.`,
+    ],
+  };
+}

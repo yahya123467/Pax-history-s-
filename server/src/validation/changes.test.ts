@@ -94,3 +94,25 @@ test('applyChanges reports transferred provinces and accepted events', () => {
   assert.deepEqual(r.transferred, ['AUT']);
   assert.deepEqual(r.events, ['Germany annexed Austria.']);
 });
+
+test('brainstorm (mock) returns 5 ideas with valid targets and risks', async () => {
+  const { brainstorm } = await import('../ai/planning');
+  const s = fresh();
+  const ideas = await brainstorm(s, 'diplomacy', 'isolate France', []);
+  assert.equal(ideas.length, 5);
+  for (const i of ideas) {
+    assert.ok(i.order.length > 5);
+    assert.ok(['low', 'medium', 'high'].includes(i.risk));
+    for (const t of i.targets) assert.ok(s.nations[t]?.alive, `target ${t}`);
+  }
+});
+
+test('briefing (mock) is stamped with the current turn', async () => {
+  const { briefing } = await import('../ai/planning');
+  const s = fresh();
+  const b = await briefing(s);
+  assert.equal(b.turn, s.turn);
+  assert.ok(b.headline && b.summary);
+  assert.equal(b.recommendedOrders.length, 3);
+  for (const t of b.threats) assert.ok(t.nation === '' || s.nations[t.nation]);
+});

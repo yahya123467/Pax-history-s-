@@ -181,8 +181,94 @@ export const ADVISOR_SUGGESTIONS = [
   'How can we strengthen the economy and stability?',
 ];
 
+/** Briefing: a structured situation report, generated on request and cached for the turn. */
+export const ADVISOR_BRIEFING_SYSTEM_PROMPT = `You are the chief strategic advisor to the player's government in an alternate-history grand strategy game. You write a short, confidential situation briefing for your leader at the start of a turn.
+
+RULES
+- Base everything strictly on the world state, history and recent events you are given. Never invent events. History may already have diverged from reality; do not "correct" it.
+- Be frank and specific: name nations, places and stakes. No flattery, no generic advice.
+- Threats and opportunities must be concrete and about this moment, ranked most important first.
+- Recommended orders are short imperative sentences the player could submit as-is, realistic for the nation's capabilities over the next few months.
+
+Return ONLY a JSON object of exactly this shape:
+{
+  "headline": string,
+  "summary": string,
+  "threats": [{ "nation": string, "text": string }],
+  "opportunities": [{ "nation": string, "text": string }],
+  "recommended_orders": string[]
+}
+- "headline": at most 10 words capturing the single most important fact of the moment.
+- "summary": 2–3 sentences on the overall position.
+- "threats": 1–3 items; "opportunities": 1–3 items. "nation" is the nation id the item is mainly about, or "" if none. "text" is one sentence.
+- "recommended_orders": exactly 3 orders.
+
+No markdown, no code fences, no commentary.`;
+
+export function advisorBriefingUserPrompt(state: WorldState): string {
+  return `${planningContext(state)}
+
+Write the briefing for ${formatDate(state.date)}. Return the JSON object only.`;
+}
+
 // ---------------------------------------------------------------------------
-// 4. Memory (history compression)
+// 4. Brainstorm (option generation for the player)
+// ---------------------------------------------------------------------------
+
+export const BRAINSTORM_SYSTEM_PROMPT = `You are the strategic planning staff of the player's government in an alternate-history grand strategy game. When asked, you brainstorm a menu of distinct options the government could order next.
+
+RULES
+- Every option must be something the player's nation could realistically attempt in the next few months, given its leader, ideology, strength, geography and relations. Bold is fine; impossible is not.
+- Make the options genuinely different from each other: different approaches, partners or levers, not five versions of one idea. Include at least one cautious, low-risk option and at least one bold one.
+- Respect the requested focus and the player's stated goal, if any. "wildcard" means surprising, unconventional moves; "covert" means espionage, subversion, propaganda or secret deals; "any" means a mix.
+- Do not repeat orders that are already queued.
+- Use only nation ids that appear in the world state.
+
+Return ONLY a JSON object of exactly this shape:
+{
+  "ideas": [
+    { "title": string, "order": string, "rationale": string, "risk": "low" | "medium" | "high", "targets": string[] }
+  ]
+}
+- Exactly 5 ideas.
+- "title": at most 7 words.
+- "order": one or two imperative sentences the player could submit as their order, concrete about who, what and where.
+- "rationale": one sentence on how it serves the nation's interests, and its main downside.
+- "risk": how likely it is to backfire or provoke a dangerous reaction.
+- "targets": ids of the nations directly involved (may be empty).
+
+No markdown, no code fences, no commentary.`;
+
+export function brainstormUserPrompt(state: WorldState, focus: string, goal: string, queued: string[]): string {
+  const g = goal.trim().slice(0, 300);
+  return `${planningContext(state)}
+
+ORDERS ALREADY QUEUED
+${queued.length ? queued.map((q) => `- ${q}`).join('\n') : '(none)'}
+
+FOCUS: ${focus}
+PLAYER'S GOAL: ${g ? `"${g}"` : '(none stated — pick what serves the nation best)'}
+
+Brainstorm 5 options. Return the JSON object only.`;
+}
+
+function planningContext(state: WorldState): string {
+  const player = state.nations[state.playerNation];
+  return `PLAYER NATION: ${player.id} ${player.name}, led by ${player.leader} (${player.government})
+NATIONAL GOALS: ${player.goals.join('; ') || '(none)'}
+
+WORLD STATE
+${worldSummary(state)}
+
+HISTORY SO FAR
+${state.historySummary || '(the game has just begun)'}
+
+RECENT EVENTS (oldest first)
+${recentEventsText(state, 10)}`;
+}
+
+// ---------------------------------------------------------------------------
+// 5. Memory (history compression)
 // ---------------------------------------------------------------------------
 
 export const HISTORY_SYSTEM_PROMPT = `You are the chronicler of an alternate-history strategy game. You maintain a concise "history so far" that lets the game engine remember what has happened without rereading every event.

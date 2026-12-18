@@ -3,11 +3,12 @@
  * Routes stay thin; everything stateful happens here.
  */
 import { randomUUID } from 'node:crypto';
-import { JUMP_OPTIONS, type GameDTO, type WorldState } from '../../../shared/types';
+import { JUMP_OPTIONS, type BrainstormFocus, type BrainstormIdea, type GameDTO, type WorldState } from '../../../shared/types';
 import { config } from '../config';
 import * as db from '../db/database';
 import { advisorReply, chatReply, summarizeTalks } from '../ai/diplomacy';
 import { resolveTurn, summarizeHistory } from '../ai/engine';
+import { brainstorm as brainstormIdeas, briefing as makeBriefing } from '../ai/planning';
 import { buildInitialState, SCENARIOS } from '../scenarios';
 import { addEvent, addMonths, clamp, formatDate } from '../state/world';
 import { applyChanges } from '../validation/changes';
@@ -134,6 +135,24 @@ export async function askAdvisor(gameId: string, message: string): Promise<GameD
     const reply = await advisorReply(state, thread);
     thread.push({ role: 'nation', text: reply, date: state.date });
     if (thread.length > 60) thread.splice(0, thread.length - 60);
+    db.updateGame(gameId, state);
+    return dto(row.id, row.name, state, row.canUndo);
+  });
+}
+
+/** Brainstorm: a menu of options for the player. Read-only — nothing is saved. */
+export async function brainstorm(gameId: string, focus: BrainstormFocus, goal: string, queued: string[]): Promise<{ ideas: BrainstormIdea[] }> {
+  const row = load(gameId);
+  if (busy.has(gameId)) throw new HttpError(409, 'This game is already processing a request. Please wait.');
+  return { ideas: await brainstormIdeas(row.state, focus, goal, queued.slice(0, 20)) };
+}
+
+/** Advisor briefing for the current turn; cached on the state until the next turn. */
+export async function requestBriefing(gameId: string): Promise<GameDTO> {
+  return withLock(gameId, async () => {
+    const row = load(gameId);
+    const state = row.state;
+    state.advisorBriefing = await makeBriefing(state);
     db.updateGame(gameId, state);
     return dto(row.id, row.name, state, row.canUndo);
   });

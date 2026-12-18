@@ -1,5 +1,5 @@
 /** Typed wrappers around the server API. The browser never sees the AI key — it only calls /api. */
-import type { GameDTO, SaveSummary, ScenarioSummary } from '../../../shared/types';
+import type { BrainstormFocus, BrainstormIdea, GameDTO, SaveSummary, ScenarioSummary } from '../../../shared/types';
 
 export interface GameListItem {
   id: string;
@@ -31,6 +31,9 @@ export const api = {
   undo: (id: string) => req<GameDTO>('POST', `/games/${id}/undo`),
   advisor: (id: string, message: string) => req<GameDTO>('POST', `/games/${id}/advisor`, { message }),
   advisorSuggestions: () => req<string[]>('GET', '/advisor/suggestions'),
+  briefing: (id: string) => req<GameDTO>('POST', `/games/${id}/advisor/briefing`),
+  brainstorm: (id: string, b: { focus: BrainstormFocus; goal: string; queued: string[] }) =>
+    req<{ ideas: BrainstormIdea[] }>('POST', `/games/${id}/brainstorm`, b),
   chat: (id: string, nation: string, message: string) => req<GameDTO>('POST', `/games/${id}/chat/${nation}`, { message }),
   conclude: (id: string, nation: string) => req<GameDTO>('POST', `/games/${id}/chat/${nation}/conclude`),
   save: (id: string, name: string) => req<{ id: number }>('POST', `/games/${id}/saves`, { name }),

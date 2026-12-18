@@ -2,15 +2,16 @@
  * Game screen. Layout follows Pax Historia / Open Historia: the map fills the screen and
  * everything else floats over it —
  *   top-left: menu + nation chip      top-right: date pill (« history · » jump)
- *   left drawer: event history        right drawer: Orders / Diplomacy / Advisor / Nation
+ *   left drawer: event history        right drawer: Orders / Brainstorm / Diplomacy / Advisor / Nation
  *   bottom-centre: dock               bottom-right: map modes + zoom
  * Below 1200px wide (iPads, phones) only one drawer is open at a time.
  */
 import { useEffect, useState } from 'react';
-import type { GameDTO } from '../../../shared/types';
+import type { BrainstormFocus, BrainstormIdea, GameDTO } from '../../../shared/types';
 import { api } from '../lib/api';
 import { storage } from '../lib/format';
-import { AdvisorPanel } from './AdvisorPanel';
+import { AdvisorPanel, type AdvisorSection } from './AdvisorPanel';
+import { BrainstormPanel } from './BrainstormPanel';
 import { DiplomacyPanel } from './DiplomacyPanel';
 import { EventLog } from './EventLog';
 import { DatePill, Dock, NationChip, type DockTab } from './Hud';
@@ -20,9 +21,9 @@ import { ProvincePanel } from './ProvincePanel';
 import { StatsPanel } from './StatsPanel';
 import { TurnReport } from './TurnReport';
 
-type Busy = 'turn' | 'chat' | 'conclude' | 'save' | 'advisor' | 'undo' | null;
+type Busy = 'turn' | 'chat' | 'conclude' | 'save' | 'advisor' | 'briefing' | 'brainstorm' | 'undo' | null;
 
-const TAB_TITLES: Record<DockTab, string> = { orders: 'Orders', diplomacy: 'Diplomacy', advisor: 'Advisor', stats: 'Your nation' };
+const TAB_TITLES: Record<DockTab, string> = { orders: 'Orders', brainstorm: 'Brainstorm', diplomacy: 'Diplomacy', advisor: 'Advisor', stats: 'Your nation' };
 const STAGES = ['Delivering your orders…', 'Foreign ministries deliberate…', 'The world responds…', 'Redrawing the map…', 'Printing the newspapers…'];
 // Tablets and phones: only one drawer at a time so the map stays usable.
 const narrow = () => typeof window !== 'undefined' && window.innerWidth < 1200;
@@ -39,6 +40,9 @@ export function GameScreen({ initial, onMenu }: { initial: GameDTO; onMenu: () =
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [showReport, setShowReport] = useState(false);
+  const [advisorSection, setAdvisorSection] = useState<AdvisorSection>('briefing');
+  // Brainstorm results live here so they survive switching tabs; they are dropped when the turn changes.
+  const [ideas, setIdeas] = useState<{ turn: number; list: BrainstormIdea[] }>({ turn: 0, list: [] });
   const ordersKey = `pax:orders:${initial.id}`;
   const [orders, setOrdersState] = useState<string[]>(() => {
     try { return JSON.parse(storage.get(ordersKey) ?? '[]'); } catch { return []; }
@@ -88,6 +92,19 @@ export function GameScreen({ initial, onMenu }: { initial: GameDTO; onMenu: () =
     setTab('diplomacy');
     setSelected(null);
     if (narrow()) setLogOpen(false);
+  }
+
+  function queueOrder(o: string) {
+    if (orders.includes(o)) return;
+    setOrders([...orders, o]);
+    flash('Order queued');
+  }
+
+  async function runBrainstorm(focus: BrainstormFocus, goal: string) {
+    await run('brainstorm', async () => {
+      const r = await api.brainstorm(game.id, { focus, goal, queued: orders });
+      setIdeas({ turn: game.state.turn, list: r.ideas });
+    });
   }
 
   async function jump(months: number) {
@@ -147,6 +164,24 @@ export function GameScreen({ initial, onMenu }: { initial: GameDTO; onMenu: () =
             {tab === 'orders' && (
               <OrdersPanel state={s} orders={orders} busy={busy === 'turn'} onChange={setOrders} onJump={() => jump(1)} onShowReport={() => setShowReport(true)} />
             )}
+            {tab === 'brainstorm' && (
+              <BrainstormPanel
+                state={s}
+                disabled={disabled}
+                loading={busy === 'brainstorm'}
+                ideas={ideas.turn === s.turn ? ideas.list : []}
+                queued={orders}
+                onGenerate={runBrainstorm}
+                onQueue={queueOrder}
+                onDiscuss={(idea) => {
+                  setAdvisorSection('ask');
+                  setTab('advisor');
+                  void run('advisor', () =>
+                    api.advisor(game.id, `What do you think of this plan: "${idea.order}"? What could go wrong, and how would you improve it?`),
+                  );
+                }}
+              />
+            )}
             {tab === 'diplomacy' && (
               <DiplomacyPanel
                 state={s}
@@ -161,10 +196,15 @@ export function GameScreen({ initial, onMenu }: { initial: GameDTO; onMenu: () =
             {tab === 'advisor' && (
               <AdvisorPanel
                 state={s}
-                busy={busy === 'advisor'}
+                section={advisorSection}
+                onSection={setAdvisorSection}
+                busy={busy === 'advisor' || busy === 'briefing' ? busy : null}
                 disabled={disabled}
+                queued={orders}
                 onAsk={(m) => run('advisor', () => api.advisor(game.id, m))}
-                onAddOrder={(o) => { setOrders([...orders, o]); flash('Order queued'); }}
+                onBriefing={() => void run('briefing', () => api.briefing(game.id))}
+                onAddOrder={queueOrder}
+                onTalk={talkTo}
               />
             )}
             {tab === 'stats' && <StatsPanel state={s} onTalk={talkTo} />}

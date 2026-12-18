@@ -8,7 +8,7 @@
  *   The AI is told to use IDs, but the validator also accepts display names.
  * - Relations are stored per nation as a sparse map (missing = 0) and are always
  *   kept symmetric by the state helpers.
- * - This file is types only (no runtime code) so both sides can import it freely.
+ * - This file holds types plus a few constant lists, with no other runtime code, so both sides can import it freely.
  */
 
 export type NationId = string;
@@ -111,7 +111,44 @@ export interface WorldState {
   chats: Record<NationId, ChatThread>;
   /** Private conversation with the player's own advisor (never summarised into the log). */
   advisor?: ChatMessage[];
+  /** Latest situation briefing from the advisor (regenerated on request, once per turn). */
+  advisorBriefing?: AdvisorBriefing | null;
   lastReport: TurnReport | null;
+}
+
+// ---------------------------------------------------------------------------
+// Planning: brainstorm ideas and advisor briefings
+// ---------------------------------------------------------------------------
+
+export const BRAINSTORM_FOCUSES = ['any', 'military', 'diplomacy', 'economy', 'domestic', 'covert', 'wildcard'] as const;
+export type BrainstormFocus = (typeof BRAINSTORM_FOCUSES)[number];
+
+export type Risk = 'low' | 'medium' | 'high';
+
+export interface BrainstormIdea {
+  title: string;
+  /** Ready-to-queue order text. */
+  order: string;
+  rationale: string;
+  risk: Risk;
+  /** Nation ids involved (validated against the world). */
+  targets: NationId[];
+}
+
+export interface BriefingItem {
+  /** Nation id this is about, or "" when general. */
+  nation: NationId | '';
+  text: string;
+}
+
+export interface AdvisorBriefing {
+  turn: number;
+  date: string;
+  headline: string;
+  summary: string;
+  threats: BriefingItem[];
+  opportunities: BriefingItem[];
+  recommendedOrders: string[];
 }
 
 /** Allowed time jumps per turn, in months. */
