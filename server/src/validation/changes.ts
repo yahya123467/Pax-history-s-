@@ -41,6 +41,10 @@ export type ParsedResolution = z.infer<typeof turnResolutionSchema>;
 export interface ApplyResult {
   applied: string[];
   rejected: string[];
+  /** Ids of provinces whose owner changed. */
+  transferred: string[];
+  /** Text of the new_event entries that were accepted. */
+  events: string[];
 }
 
 type Loose = Record<string, unknown> & { type: string };
@@ -54,6 +58,8 @@ const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFin
 export function applyChanges(state: WorldState, changes: Loose[], eventKind: EventKind = 'world'): ApplyResult {
   const applied: string[] = [];
   const rejected: string[] = [];
+  const transferred: string[] = [];
+  const newEvents: string[] = [];
   let transfers = 0;
   let events = 0;
   const reject = (c: Loose, why: string) => rejected.push(`${describe(c)} — ${why}`);
@@ -70,6 +76,7 @@ export function applyChanges(state: WorldState, changes: Loose[], eventKind: Eve
         const from = state.nations[prov.owner];
         prov.owner = to.id;
         transfers++;
+        transferred.push(prov.id);
         applied.push(`${prov.name} transferred from ${from?.name ?? prov.owner} to ${to.name}`);
         break;
       }
@@ -102,7 +109,9 @@ export function applyChanges(state: WorldState, changes: Loose[], eventKind: Eve
       case 'new_event': {
         if (typeof c.text !== 'string' || !c.text.trim()) { reject(c, 'event text is empty'); break; }
         if (events >= RULES.maxEventsPerTurn) { reject(c, `more than ${RULES.maxEventsPerTurn} events in one turn`); break; }
-        addEvent(state, eventKind, c.text.trim().slice(0, RULES.maxEventLength));
+        const text = c.text.trim().slice(0, RULES.maxEventLength);
+        addEvent(state, eventKind, text);
+        newEvents.push(text);
         events++;
         applied.push(`Event: ${c.text.trim().slice(0, 80)}`);
         break;
@@ -115,7 +124,7 @@ export function applyChanges(state: WorldState, changes: Loose[], eventKind: Eve
   const { died, revived } = refreshAlive(state);
   for (const id of died) addEvent(state, 'system', `${state.nations[id].name} has lost all its territory and ceased to exist as an independent state.`);
   for (const id of revived) addEvent(state, 'system', `${state.nations[id].name} has re-emerged on the map.`);
-  return { applied, rejected };
+  return { applied, rejected, transferred, events: newEvents };
 }
 
 function describe(c: Loose): string {

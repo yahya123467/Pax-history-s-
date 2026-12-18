@@ -38,6 +38,12 @@ export function nextMonth(date: string): string {
   return `${ny}-${String(nm).padStart(2, '0')}-01`;
 }
 
+export function addMonths(date: string, months: number): string {
+  let d = date;
+  for (let i = 0; i < months; i++) d = nextMonth(d);
+  return d;
+}
+
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 export function formatDate(date: string): string {
   const [y, m] = date.split('-').map(Number);

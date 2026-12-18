@@ -3,13 +3,13 @@
  * Routes stay thin; everything stateful happens here.
  */
 import { randomUUID } from 'node:crypto';
-import type { GameDTO, WorldState } from '../../../shared/types';
+import { JUMP_OPTIONS, type GameDTO, type WorldState } from '../../../shared/types';
 import { config } from '../config';
 import * as db from '../db/database';
-import { chatReply, summarizeTalks } from '../ai/diplomacy';
+import { advisorReply, chatReply, summarizeTalks } from '../ai/diplomacy';
 import { resolveTurn, summarizeHistory } from '../ai/engine';
 import { buildInitialState, SCENARIOS } from '../scenarios';
-import { addEvent, clamp, formatDate, nextMonth } from '../state/world';
+import { addEvent, addMonths, clamp, formatDate } from '../state/world';
 import { applyChanges } from '../validation/changes';
 
 export class HttpError extends Error {
@@ -24,7 +24,7 @@ export const MEMORY_THRESHOLD = 30;
 export const MEMORY_KEEP = 15;
 
 const aiMode = (): GameDTO['aiMode'] => (config.ai.mock ? 'mock' : 'live');
-const dto = (id: string, name: string, state: WorldState): GameDTO => ({ id, name, state, aiMode: aiMode() });
+const dto = (id: string, name: string, state: WorldState, canUndo = false): GameDTO => ({ id, name, state, aiMode: aiMode(), canUndo });
 
 // One in-flight AI operation per game: prevents double-clicked "End Turn" from resolving twice.
 const busy = new Set<string>();
@@ -54,50 +54,88 @@ export function createGame(scenarioId: string, nation: string, startMonth?: stri
 
 export function getGame(gameId: string): GameDTO {
   const row = load(gameId);
-  return dto(row.id, row.name, row.state);
+  return dto(row.id, row.name, row.state, row.canUndo);
 }
 
-/** End Turn: conclude open talks, resolve orders + AI initiatives, advance a month, compress memory, autosave. */
-export async function endTurn(gameId: string, action: string): Promise<GameDTO> {
+/**
+ * End Turn ("jump forward"): conclude open talks, resolve orders + AI initiatives,
+ * advance `months`, compress memory, autosave. The pre-turn state is kept for undo.
+ */
+export async function endTurn(gameId: string, action: string, months = 1): Promise<GameDTO> {
+  if (!(JUMP_OPTIONS as readonly number[]).includes(months))
+    throw new HttpError(400, `Jump must be one of ${JUMP_OPTIONS.join(', ')} months`);
   return withLock(gameId, async () => {
     const row = load(gameId);
     const state = row.state;
+    const before = structuredClone(state);
 
     // 1. Any diplomacy left open is concluded first so agreements are in the log the engine sees.
     for (const thread of Object.values(state.chats))
       if (thread.messages.length > thread.concludedUpTo) await concludeThread(state, thread.nation);
 
     // 2. Ask the engine.
-    const orders = action.trim().slice(0, 2000);
+    const orders = action.trim().slice(0, 4000);
     if (orders) addEvent(state, 'player', `${state.nations[state.playerNation].name} orders: ${orders}`);
-    const resolution = await resolveTurn(state, orders);
+    const resolution = await resolveTurn(state, orders, months);
 
     // 3. Validate + apply every change against the rules.
-    const { applied, rejected } = applyChanges(state, resolution.state_changes, 'world');
+    const { applied, rejected, transferred, events } = applyChanges(state, resolution.state_changes, 'world');
     if (rejected.length) console.info(`[turn] rejected ${rejected.length} change(s):\n  ${rejected.join('\n  ')}`);
 
+    const endDate = addMonths(state.date, months);
     state.lastReport = {
       turn: state.turn,
       date: state.date,
+      endDate,
+      months,
       playerAction: orders,
       narrative: resolution.narrative.slice(0, 4000),
       nationReactions: resolution.nation_reactions
         .slice(0, 6)
         .map((r) => ({ nation: state.nations[r.nation.toUpperCase()]?.name ?? r.nation, reaction: r.reaction })),
+      changedProvinces: [...new Set(transferred)],
+      headlines: events,
       applied,
       rejected,
     };
 
     // 4. Advance time.
     state.turn += 1;
-    state.date = nextMonth(state.date);
+    state.date = endDate;
     addEvent(state, 'system', `— ${formatDate(state.date)} —`);
 
     // 5. Memory: keep prompts small.
     await compactMemory(state);
 
+    db.updateGame(gameId, state, before);
+    return dto(row.id, row.name, state, true);
+  });
+}
+
+/** Undo the last turn: restore the snapshot taken before it. One level deep. */
+export function undoTurn(gameId: string): GameDTO {
+  if (busy.has(gameId)) throw new HttpError(409, 'This game is already processing a request. Please wait.');
+  const row = load(gameId);
+  const prev = db.getPrevState(gameId);
+  if (!prev) throw new HttpError(400, 'There is no turn to undo.');
+  db.updateGame(gameId, prev, null);
+  return dto(row.id, row.name, prev, false);
+}
+
+/** Private chat with the player's advisor. */
+export async function askAdvisor(gameId: string, message: string): Promise<GameDTO> {
+  const text = message.trim().slice(0, 1500);
+  if (!text) throw new HttpError(400, 'Message is empty');
+  return withLock(gameId, async () => {
+    const row = load(gameId);
+    const state = row.state;
+    const thread = (state.advisor ??= []);
+    thread.push({ role: 'player', text, date: state.date });
+    const reply = await advisorReply(state, thread);
+    thread.push({ role: 'nation', text: reply, date: state.date });
+    if (thread.length > 60) thread.splice(0, thread.length - 60);
     db.updateGame(gameId, state);
-    return dto(row.id, row.name, state);
+    return dto(row.id, row.name, state, row.canUndo);
   });
 }
 
@@ -134,7 +172,7 @@ export async function sendChat(gameId: string, nationId: string, message: string
     const reply = await chatReply(state, nation, thread); // on failure nothing is saved
     thread.messages.push({ role: 'nation', text: reply, date: state.date });
     db.updateGame(gameId, state);
-    return dto(row.id, row.name, state);
+    return dto(row.id, row.name, state, row.canUndo);
   });
 }
 
@@ -147,7 +185,7 @@ export async function concludeChat(gameId: string, nationId: string): Promise<Ga
     if (!thread || thread.messages.length <= thread.concludedUpTo) throw new HttpError(400, 'There are no new talks to conclude.');
     await concludeThread(state, nation.id);
     db.updateGame(gameId, state);
-    return dto(row.id, row.name, state);
+    return dto(row.id, row.name, state, row.canUndo);
   });
 }
 

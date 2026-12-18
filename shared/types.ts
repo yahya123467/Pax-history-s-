@@ -76,8 +76,17 @@ export interface NationReaction {
 
 export interface TurnReport {
   turn: number;
+  /** Date the turn started on. */
   date: string;
+  /** Date the turn ended on (after the jump). */
+  endDate: string;
+  /** How far time jumped this turn. */
+  months: number;
   playerAction: string;
+  /** Provinces that changed owner this turn (for the "changes" map mode). */
+  changedProvinces: ProvinceId[];
+  /** One-line news headlines generated this turn. */
+  headlines: string[];
   narrative: string;
   nationReactions: NationReaction[];
   applied: string[];
@@ -100,8 +109,13 @@ export interface WorldState {
   historySummary: string;
   archivedEventCount: number;
   chats: Record<NationId, ChatThread>;
+  /** Private conversation with the player's own advisor (never summarised into the log). */
+  advisor?: ChatMessage[];
   lastReport: TurnReport | null;
 }
+
+/** Allowed time jumps per turn, in months. */
+export const JUMP_OPTIONS = [1, 3, 6, 12] as const;
 
 // ---------------------------------------------------------------------------
 // AI contract — what the engine model must return each turn.
@@ -139,6 +153,8 @@ export interface GameDTO {
   name: string;
   state: WorldState;
   aiMode: 'live' | 'mock';
+  /** True when the previous turn can be undone (single-player redo). */
+  canUndo: boolean;
 }
 
 export interface SaveSummary {

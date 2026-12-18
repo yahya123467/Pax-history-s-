@@ -57,11 +57,33 @@ npm run prompts      # regenerate docs/PROMPTS.md from the prompt source
 
 ## How to play
 
-1. **New game**: pick *Europe, 1936*, a start month, and any of 33 playable nations.
-2. **Orders** (right, top): describe what your government does this month. Be as specific or as bold as you like. The engine judges plausibility, so a Baltic state can't conquer the USSR in a month.
-3. **End Turn**: read the report (narrative, foreign reactions, and the mechanics applied or rejected). The map and event log update.
-4. **Diplomacy** (right, bottom): pick a nation, or click it on the map and choose *Open talks*. Make concrete offers. Leaders act in their own interest. Press **Conclude talks** to record agreements in the log. Open talks are concluded automatically at End Turn.
-5. **Save game** in the top bar. **Menu → Load game** lists named saves and autosaved games.
+The layout follows Pax Historia and Open Historia: the map fills the screen and everything else floats over it.
+
+```
+ ⋮ [▭ Germany ⚖72 ⚙64 ▦2]                          [« | March 1936 | »]
+┌──────────────┐                                ┌───────────────────────┐
+│ Event        │                                │ Orders / Diplomacy /  │
+│ history      │            world map           │ Advisor / Your nation │
+│ (« toggles)  │                                │ (dock toggles)        │
+│              │                    [🏳 Political]│                       │
+│              │                    [🤝 Relations]│                       │
+│              │                    [✦ Changes]  │                       │
+└──────────────┘   [⚡Orders 💬Diplomacy 🧭Advisor 📊Nation]  └───────────────────────┘
+```
+
+1. **New game:** pick *Europe, 1936*, a start month, and any of 33 playable nations.
+2. **Orders (⚡):** queue as many free-text orders as you like. They stay editable (tap one to change it) until you jump.
+3. **Jump forward (» in the date pill):** choose 1, 3, 6 or 12 months. The AI resolves your orders, AI nations act on their own (more over longer jumps), and time advances.
+4. **The World Gazette:** after every jump a newspaper shows the headlines, a dispatch addressed to your leader, foreign reactions, and *What changed*. Rejected changes appear struck through. **Show border changes on map** switches to the Changes map mode.
+5. **Undo turn:** in the » panel, this puts the world back to before your last jump (one level deep), so you can try a different approach.
+6. **Diplomacy (💬):** pick a nation (searchable, with relation badges), or click it on the map and choose *Open talks*. Leaders act in their own interest. **Conclude talks** records agreements in the log. Open talks are concluded automatically when you jump.
+7. **Advisor (🧭):** a private advisor who knows the world state. Tap a suggested question or ask your own. Suggested orders in a reply get a **+ Queue order** button.
+8. **Your nation (📊):** your stats, national goals, friends and rivals, and a world-powers ranking.
+9. **Event history (« in the date pill):** filter by World / Diplomacy / Yours, grouped by turn, with the "history so far" summary on top.
+10. **Map modes** (bottom right): *Political* shows owners, *Relations* colours every nation by its relation to you, and *Changes* highlights provinces that changed hands last turn.
+11. **Save game / Main menu:** in the ⋮ menu (top left). Every turn is also autosaved.
+
+**Tablets and phones:** below 1200 px wide only one drawer opens at a time, so the map stays visible. Below 760 px drawers go full screen, and the dock stays at the bottom. All controls are at least 44 px for touch.
 
 ## Project structure
 
@@ -188,6 +210,8 @@ The exact prompts are in **[docs/PROMPTS.md](docs/PROMPTS.md)**, rendered with r
 - **Memory.** When the log passes 30 events, everything except the newest 15 is merged into a ≤220-word history. If that call fails, the turn still succeeds and compaction is retried next turn.
 - **Mock engine.** It follows the same contract as the real model, so every code path can be developed and tested without spending tokens.
 - **Concurrency guard.** There is one in-flight AI operation per game, so double-clicking End Turn can't resolve a month twice.
+- **Floating HUD instead of fixed columns.** Research into Pax Historia, Open Historia and other AI strategy games (see `reports/`) showed that the established pattern is a full-screen map with corner widgets: date and time-skip top right, a dock for Actions, Chat and Advisor, and drawers for history and stats. It also works much better on tablets than three fixed columns.
+- **Newspaper turn report.** Like Supremacy 1914's daily paper and Pax Historia's news feed, it turns the AI's output into something worth reading. Mechanical verdicts sit next to the story, so players can see exactly what the rules accepted or rejected.
 - **Map labels as HTML markers.** This avoids an external glyph server, so the map works fully offline.
 
 ## Next steps

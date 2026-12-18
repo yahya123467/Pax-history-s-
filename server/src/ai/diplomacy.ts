@@ -1,10 +1,10 @@
 /** Diplomacy chat: in-character replies and post-talks summaries. */
 import { z } from 'zod';
-import type { ChatThread, Nation, WorldState } from '../../../shared/types';
+import type { ChatMessage, ChatThread, Nation, WorldState } from '../../../shared/types';
 import { config } from '../config';
 import { completeJson, completeText, type ChatMsg } from './client';
-import { mockChatReply, mockConclude } from './mock';
-import { DIPLOMACY_SUMMARY_SYSTEM_PROMPT, diplomacySummaryUserPrompt, diplomacySystemPrompt } from './prompts';
+import { mockAdvisorReply, mockChatReply, mockConclude } from './mock';
+import { advisorSystemPrompt, DIPLOMACY_SUMMARY_SYSTEM_PROMPT, diplomacySummaryUserPrompt, diplomacySystemPrompt } from './prompts';
 
 /** How many previous messages of the thread to replay to the model. */
 const HISTORY_WINDOW = 20;
@@ -16,6 +16,15 @@ export async function chatReply(state: WorldState, nation: Nation, thread: ChatT
   for (const m of thread.messages.slice(-HISTORY_WINDOW))
     msgs.push({ role: m.role === 'player' ? 'user' : 'assistant', content: m.text });
   return completeText(msgs, { temperature: 0.9, maxTokens: 500, label: `chat:${nation.id}` });
+}
+
+/** The player's private advisor. Not part of diplomacy: nothing is summarised into the log. */
+export async function advisorReply(state: WorldState, messages: ChatMessage[]): Promise<string> {
+  const last = messages[messages.length - 1];
+  if (config.ai.mock) return mockAdvisorReply(state, last?.text ?? '');
+  const msgs: ChatMsg[] = [{ role: 'system', content: advisorSystemPrompt(state) }];
+  for (const m of messages.slice(-HISTORY_WINDOW)) msgs.push({ role: m.role === 'player' ? 'user' : 'assistant', content: m.text });
+  return completeText(msgs, { temperature: 0.6, maxTokens: 450, label: 'advisor' });
 }
 
 export const talksOutcomeSchema = z.object({

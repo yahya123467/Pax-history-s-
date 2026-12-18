@@ -2,6 +2,7 @@
 import { Router, type NextFunction, type Request, type Response } from 'express';
 import { z } from 'zod';
 import { AIError } from '../ai/client';
+import { ADVISOR_SUGGESTIONS } from '../ai/prompts';
 import { config } from '../config';
 import * as db from '../db/database';
 import { listScenarios, ScenarioError } from '../scenarios';
@@ -26,6 +27,8 @@ api.get('/health', h(() => ({ ok: true, aiMode: config.ai.mock ? 'mock' : 'live'
 
 api.get('/scenarios', h(() => listScenarios()));
 
+api.get('/advisor/suggestions', h(() => ADVISOR_SUGGESTIONS));
+
 api.get('/games', h(() => db.listGames()));
 
 api.post(
@@ -43,7 +46,17 @@ api.get('/games/:id', h((req) => game.getGame(req.params.id)));
 
 api.post(
   '/games/:id/turn',
-  h((req) => game.endTurn(req.params.id, body(z.object({ action: z.string().max(4000).default('') }), req).action)),
+  h((req) => {
+    const b = body(z.object({ action: z.string().max(6000).default(''), months: z.number().int().default(1) }), req);
+    return game.endTurn(req.params.id, b.action, b.months);
+  }),
+);
+
+api.post('/games/:id/undo', h((req) => game.undoTurn(req.params.id)));
+
+api.post(
+  '/games/:id/advisor',
+  h((req) => game.askAdvisor(req.params.id, body(z.object({ message: z.string().min(1).max(3000) }), req).message)),
 );
 
 api.post(

@@ -16,8 +16,11 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import { useEffect, useRef, useState } from 'react';
 import type { WorldState } from '../../../shared/types';
 
+export type MapMode = 'political' | 'diplomatic' | 'changes';
+
 interface Props {
   state: WorldState;
+  mode: MapMode;
   selected: string | null;
   onSelect: (provinceId: string | null) => void;
 }
@@ -46,13 +49,33 @@ function labelPoints(geo: Geo): Map<string, { at: [number, number]; area: number
   return out;
 }
 
-function colorExpression(state: WorldState): ExpressionSpecification {
+/** Diplomatic map mode: red (hostile) → grey (neutral) → green (friendly). */
+function relationColor(v: number): string {
+  const t = Math.max(-1, Math.min(1, v / 80));
+  const neutral = [84, 92, 104];
+  const target = t < 0 ? [205, 70, 70] : [70, 180, 110];
+  const k = Math.abs(t);
+  const c = neutral.map((n, i) => Math.round(n + (target[i] - n) * k));
+  return `rgb(${c[0]},${c[1]},${c[2]})`;
+}
+
+function provinceColor(state: WorldState, mode: MapMode, provinceId: string, owner: string, changed: Set<string>): string {
+  if (mode === 'changes') return changed.has(provinceId) ? '#ff9f1c' : '#2b3644';
+  if (mode === 'diplomatic') {
+    if (owner === state.playerNation) return '#f2c14e';
+    return relationColor(state.nations[state.playerNation]?.relations[owner] ?? 0);
+  }
+  return state.nations[owner]?.color ?? '#333';
+}
+
+function colorExpression(state: WorldState, mode: MapMode): ExpressionSpecification {
+  const changed = new Set(state.lastReport?.changedProvinces ?? []);
   const pairs: string[] = [];
-  for (const p of Object.values(state.provinces)) pairs.push(p.id, state.nations[p.owner]?.color ?? '#333');
+  for (const p of Object.values(state.provinces)) pairs.push(p.id, provinceColor(state, mode, p.id, p.owner, changed));
   return ['match', ['get', 'id'], ...pairs, '#2a2f36'] as unknown as ExpressionSpecification;
 }
 
-export function MapView({ state, selected, onSelect }: Props) {
+export function MapView({ state, mode, selected, onSelect }: Props) {
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const markers = useRef<maplibregl.Marker[]>([]);
@@ -156,7 +179,7 @@ export function MapView({ state, selected, onSelect }: Props) {
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !ready || !geo) return;
-    map.setPaintProperty('province-fill', 'fill-color', colorExpression(state));
+    map.setPaintProperty('province-fill', 'fill-color', colorExpression(state, mode));
     const mine = Object.values(state.provinces).filter((p) => p.owner === state.playerNation).map((p) => p.id);
     map.setFilter('player-line', ['in', ['get', 'id'], ['literal', mine]]);
 
@@ -174,7 +197,7 @@ export function MapView({ state, selected, onSelect }: Props) {
       el.textContent = n.name;
       markers.current.push(new maplibregl.Marker({ element: el }).setLngLat(pt.at).addTo(map));
     }
-  }, [state.provinces, state.nations, state.playerNation, ready, geo]);
+  }, [state.provinces, state.nations, state.playerNation, state.lastReport, mode, ready, geo]);
 
   useEffect(() => {
     const map = mapRef.current;

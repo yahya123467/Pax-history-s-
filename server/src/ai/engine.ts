@@ -7,12 +7,12 @@ import { completeJson } from './client';
 import { mockHistory, mockResolveTurn } from './mock';
 import { ENGINE_SYSTEM_PROMPT, HISTORY_SYSTEM_PROMPT, engineUserPrompt, historyUserPrompt } from './prompts';
 
-export async function resolveTurn(state: WorldState, playerAction: string): Promise<ParsedResolution> {
-  if (config.ai.mock) return mockResolveTurn(state, playerAction);
+export async function resolveTurn(state: WorldState, playerAction: string, months = 1): Promise<ParsedResolution> {
+  if (config.ai.mock) return mockResolveTurn(state, playerAction, months);
   return completeJson(
     [
       { role: 'system', content: ENGINE_SYSTEM_PROMPT },
-      { role: 'user', content: engineUserPrompt(state, playerAction) },
+      { role: 'user', content: engineUserPrompt(state, playerAction, months) },
     ],
     turnResolutionSchema,
     { temperature: 0.8, maxTokens: 2200, label: 'turn' },

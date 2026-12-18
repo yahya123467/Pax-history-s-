@@ -77,3 +77,20 @@ test('shape schema + JSON extraction', () => {
   assert.throws(() => extractJson('no json here'));
   assert.equal(turnResolutionSchema.safeParse({ state_changes: [] }).success, false);
 });
+
+test('addMonths crosses year boundaries', async () => {
+  const { addMonths } = await import('../state/world');
+  assert.equal(addMonths('1936-03-01', 1), '1936-04-01');
+  assert.equal(addMonths('1936-11-01', 3), '1937-02-01');
+  assert.equal(addMonths('1936-03-01', 12), '1937-03-01');
+});
+
+test('applyChanges reports transferred provinces and accepted events', () => {
+  const s = fresh();
+  const r = applyChanges(s, [
+    { type: 'transfer_province', province: 'AUT', to: 'GER' },
+    { type: 'new_event', text: 'Germany annexed Austria.' },
+  ]);
+  assert.deepEqual(r.transferred, ['AUT']);
+  assert.deepEqual(r.events, ['Germany annexed Austria.']);
+});

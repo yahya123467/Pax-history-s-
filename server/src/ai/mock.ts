@@ -30,8 +30,8 @@ function mentionedNations(state: WorldState, text: string): Nation[] {
   );
 }
 
-export function mockResolveTurn(state: WorldState, action: string): ParsedResolution {
-  const r = rng(state.turn * 7919 + action.length);
+export function mockResolveTurn(state: WorldState, action: string, months = 1): ParsedResolution {
+  const r = rng(state.turn * 7919 + action.length + months);
   const player = state.nations[state.playerNation];
   const changes: ParsedResolution['state_changes'] = [];
   const reactions: ParsedResolution['nation_reactions'] = [];
@@ -83,7 +83,7 @@ export function mockResolveTurn(state: WorldState, action: string): ParsedResolu
 
   // 1–3 autonomous AI initiatives
   const actors = majorNations(state).filter((n) => n.alive && n.id !== player.id);
-  const count = 1 + Math.floor(r() * 3);
+  const count = Math.min(5, 1 + Math.floor(r() * 3) + (months >= 6 ? 2 : 0));
   for (let i = 0; i < count && actors.length; i++) {
     const a = pick(r, actors);
     const others = actors.filter((n) => n.id !== a.id);
@@ -117,6 +117,19 @@ export function mockChatReply(state: WorldState, nation: Nation, message: string
   }
   if (HOSTILE.test(message)) return `Threats will not move ${nation.name}. We will defend ourselves, and others will stand with us.`;
   return `${nation.leader} listens carefully. "${nation.name} has its own interests: ${nation.goals[0] ?? 'security'}. Tell me how your proposal serves them."`;
+}
+
+export function mockAdvisorReply(state: WorldState, question: string): string {
+  const player = state.nations[state.playerNation];
+  const rivals = Object.entries(player.relations).filter(([, v]) => v <= -30).map(([id]) => state.nations[id]?.name).filter(Boolean);
+  const friends = Object.entries(player.relations).filter(([, v]) => v >= 25).map(([id]) => state.nations[id]?.name).filter(Boolean);
+  if (/threat|danger|enem/i.test(question))
+    return `Our gravest concerns are ${rivals.slice(0, 3).join(', ') || 'few at present'}. Watch them closely and avoid fighting on two fronts.`;
+  if (/ally|alliance|friend/i.test(question))
+    return `${friends[0] ?? 'A neutral power'} is our most natural partner. Offer trade and a guarantee of their borders before asking for anything in return.`;
+  if (/economy|stability/i.test(question))
+    return `Stability stands at ${player.stability} and the economy at ${player.economy}. A public-works programme would help both; avoid costly wars until they improve.`;
+  return `Suggested orders:\n- Open talks with ${friends[0] ?? 'a neighbour'} about closer cooperation.\n- Invest in industry and infrastructure.\n- Send observers to watch ${rivals[0] ?? 'our rivals'}.\n\n(Offline advisor — set OPENROUTER_API_KEY for real counsel.)`;
 }
 
 export function mockConclude(state: WorldState, nation: Nation, lastNationMessage: string) {
